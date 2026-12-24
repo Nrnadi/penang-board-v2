@@ -155,8 +155,8 @@ function bucketFrom(period, created) {
 }
 
 const SEED = [
-  "Inspect pump", "Check generator", "Clean filter", "Safety toolbox talk",
-  "Submit daily report", "Site walk-through", "Equipment maintenance", "Order spare parts",
+  "Chemical Coil Cleaning", "CT Service", "AHU Service", "FCU Daily Service","Meeting"
+  "REPORT", "Motor/Blower/Bearing", "CT Chemical Treatment", "Order spare parts", "Audit", "Complaint"
 ];
 
 async function start() {
