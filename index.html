@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Penang Site Board</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --bg:#f3f4f1; --card:#fff; --ink:#1f2328; --mute:#6b7280; --line:#e3e5e0;
+    --acc:#0f766e; --accsoft:#d7efec; --todo:#b45309; --doing:#1d4ed8; --done:#15803d;
+    --bad:#dc2626; --warn:#d97706;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#14171a; --card:#1e2327; --ink:#eceff1; --mute:#9aa3ad; --line:#2e353b;
+            --acc:#2dd4bf; --accsoft:#173b38; --todo:#fbbf24; --doing:#60a5fa; --done:#4ade80;
+            --bad:#f87171; --warn:#fbbf24; color-scheme: dark; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink);
+         font:15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  .wrap { max-width:760px; margin:0 auto; padding:0 16px; }
+  .hero { background:linear-gradient(135deg,#0f766e,#115e59); color:#fff; padding:18px 0 20px; margin-bottom:14px; }
+  .hero .wrap { display:flex; align-items:center; gap:12px; }
+  .hero .ttl { flex:1; }
+  .hero h1 { font-size:22px; margin:0; }
+  .hero .sub { opacity:.85; font-size:13px; margin-top:2px; }
+  .hero a { color:#fff; border:1px solid rgba(255,255,255,.6); border-radius:10px; padding:8px 14px;
+            text-decoration:none; font-weight:600; font-size:14px; }
+
+  .stats { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin-bottom:14px; }
+  @media (min-width:600px){ .stats { grid-template-columns:repeat(4,1fr); } }
+  .tile { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:10px 12px; }
+  .tile b { display:block; font-size:24px; line-height:1.1; }
+  .tile span { font-size:12px; color:var(--mute); }
+  .tile.bad b { color:var(--bad); } .tile.warn b { color:var(--warn); } .tile.info b { color:var(--doing); }
+
+  .yearrow { display:flex; align-items:center; gap:8px; margin-bottom:10px; }
+  .yearrow label { font-weight:600; }
+  select, input { font:inherit; color:var(--ink); }
+  .yearrow select { padding:9px 12px; border:1px solid var(--line); border-radius:10px; background:var(--card); font-weight:600; }
+
+  .tabs { display:flex; gap:6px; margin-bottom:10px; }
+  .tabs button { flex:1; padding:10px; border:1px solid var(--line); background:var(--card);
+    color:var(--ink); border-radius:10px; font:inherit; font-weight:600; cursor:pointer; }
+  .tabs button.on { background:var(--acc); color:#fff; border-color:var(--acc); }
+
+  .nav { display:flex; align-items:center; gap:8px; margin-bottom:8px; }
+  .nav .lbl { flex:1; text-align:center; font-weight:700; }
+  .nav button { border:1px solid var(--line); background:var(--card); color:var(--ink);
+    border-radius:10px; padding:8px 12px; font:inherit; cursor:pointer; }
+  .weeks { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-bottom:10px; }
+  .weeks button { border:1px solid var(--line); background:var(--card); color:var(--ink);
+    border-radius:10px; padding:8px 4px; font:inherit; font-size:13px; cursor:pointer; line-height:1.25; }
+  .weeks button small { display:block; color:var(--mute); font-size:11px; }
+  .weeks button.on { background:var(--accsoft); border-color:var(--acc); font-weight:700; }
+
+  .prog { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px; margin-bottom:12px; }
+  .bar { height:8px; background:var(--line); border-radius:99px; overflow:hidden; margin-top:8px; }
+  .bar i { display:block; height:100%; background:var(--done); width:0; transition:width .3s; }
+
+  .add { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px;
+         margin-bottom:12px; display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .add input, .add select { padding:11px; border:1px solid var(--line); border-radius:10px;
+    background:var(--bg); width:100%; min-width:0; }
+  .add .full { grid-column:1/3; }
+  .add label { font-size:11px; color:var(--mute); display:block; margin-bottom:2px; }
+  .add button { grid-column:1/3; padding:12px; border:0; border-radius:10px; background:var(--acc);
+    color:#fff; font:inherit; font-weight:700; cursor:pointer; }
+  .err { color:var(--bad); font-size:13px; min-height:18px; }
+
+  details.manage { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:10px 12px; margin-bottom:16px; }
+  details.manage summary { cursor:pointer; font-weight:600; }
+  .prow { display:flex; align-items:center; gap:8px; padding:6px 0; border-bottom:1px solid var(--line); }
+  .prow span { flex:1; overflow-wrap:anywhere; }
+  .prow.off span { color:var(--mute); text-decoration:line-through; }
+  .prow button, .padd button { border:1px solid var(--line); background:var(--bg); color:var(--ink);
+    border-radius:8px; padding:5px 10px; font:inherit; font-size:12px; cursor:pointer; }
+  .padd { display:flex; gap:8px; margin-top:10px; }
+  .padd input { flex:1; min-width:0; padding:9px; border:1px solid var(--line); border-radius:10px; background:var(--bg); }
+
+  .sec { margin-bottom:14px; }
+  .sec h2 { font-size:12px; text-transform:uppercase; letter-spacing:.06em; margin:0 0 6px; color:var(--mute); }
+  .item { background:var(--card); border:1px solid var(--line); border-left:4px solid var(--line);
+    border-radius:12px; padding:10px; margin-bottom:6px; display:flex; gap:10px; align-items:flex-start; }
+  .item.urgent { border-left-color:var(--bad); }
+  .item .tx { flex:1; min-width:0; overflow-wrap:anywhere; }
+  .item .meta { color:var(--mute); font-size:12px; margin-top:2px; display:flex; flex-wrap:wrap; gap:4px 10px; }
+  .item .note { font-size:13px; color:var(--mute); margin-top:4px; font-style:italic; }
+  .overdue { color:var(--bad); font-weight:700; }
+  .duetoday { color:var(--warn); font-weight:700; }
+  .acts { display:flex; flex-direction:column; gap:6px; align-items:flex-end; }
+  .st { border:0; border-radius:99px; padding:6px 12px; font:inherit; font-size:12px; font-weight:700; color:#fff; cursor:pointer; }
+  .st.todo { background:var(--todo); } .st.doing { background:var(--doing); } .st.done { background:var(--done); }
+  .pri { border:1px solid var(--line); background:none; color:var(--mute); border-radius:99px;
+         padding:2px 8px; font:inherit; font-size:11px; cursor:pointer; }
+  .pri.urgent { background:var(--bad); border-color:var(--bad); color:#fff; font-weight:700; }
+  .mini { border:0; background:none; color:var(--mute); font-size:13px; cursor:pointer; padding:2px 4px; }
+  .sec.done .tx b { text-decoration:line-through; color:var(--mute); font-weight:400; }
+  .empty { color:var(--mute); font-size:13px; padding:6px 2px; }
+  .note2 { color:var(--mute); font-size:12px; margin:8px 0; }
+  .link { background:none; border:0; color:var(--acc); font:inherit; font-size:13px; cursor:pointer; padding:0 0 30px; }
+</style>
+</head>
+<body>
+<div class="hero"><div class="wrap">
+  <div class="ttl"><h1>Penang Site Board</h1><div class="sub" id="date"></div></div>
+  <a href="/history.html">History</a>
+</div></div>
+
+<div class="wrap">
+  <div class="stats" id="stats"></div>
+
+  <div class="yearrow"><label for="year">Year</label><select id="year"></select></div>
+  <div class="tabs" id="tabs"></div>
+  <div class="nav" id="nav"></div>
+  <div class="weeks" id="weeks" hidden></div>
+
+  <div class="prog"><span id="ptxt">Loading…</span><div class="bar"><i id="pbar"></i></div></div>
+
+  <div class="add">
+    <div class="full"><label>Task</label>
+      <input id="title" maxlength="200" placeholder="Type the task" list="presetlist" autocomplete="off"></div>
+    <div class="full"><label>Location</label>
+      <input id="loc" maxlength="100" placeholder="Type the location, e.g. Pump room" list="loclist" autocomplete="off"></div>
+    <datalist id="presetlist"></datalist>
+    <datalist id="loclist"></datalist>
+    <div><label>Your name</label><input id="who" maxlength="40"></div>
+    <div><label>Due date</label><input id="due" type="date"></div>
+    <div><label>Priority</label>
+      <select id="prio"><option value="normal">Normal</option><option value="urgent">Urgent</option></select></div>
+    <div><label>Note (optional)</label><input id="note" maxlength="500"></div>
+    <div class="full err" id="err"></div>
+    <button id="addbtn">Add task</button>
+  </div>
+
+  <details class="manage">
+    <summary>Edit task suggestions</summary>
+    <div id="plist"></div>
+    <div class="padd"><input id="pname" maxlength="100" placeholder="New suggestion"><button id="padd">Add</button></div>
+  </details>
+
+  <div id="list"></div>
+  <div class="note2" id="msg"></div>
+  <button class="link" id="clr" hidden>Archive finished tasks in this view</button>
+</div>
+
+<script>
+const PERIODS = [["daily","Daily"],["weekly","Weekly"],["monthly","Monthly"]];
+const NEXT = { todo:"doing", doing:"done", done:"todo" };
+const LABEL = { todo:"To do", doing:"Doing", done:"Done" };
+const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+const $ = (id) => document.getElementById(id);
+const pad = (n) => String(n).padStart(2, "0");
+const iso = (d) => d.getFullYear() + "-" + pad(d.getMonth()+1) + "-" + pad(d.getDate());
+
+let tab = "daily", tasks = [], presets = [];
+const now = new Date();
+const wkOf = (d) => Math.min(4, Math.ceil(d / 7));
+let cur = { y:now.getFullYear(), m:now.getMonth(), d:now.getDate(), w:wkOf(now.getDate()) };
+
+$("date").textContent = now.toLocaleDateString("en-MY", { weekday:"long", day:"numeric", month:"long", year:"numeric" });
+$("who").value = localStorage.getItem("pb-name") || "";
+
+function bucket(w) {
+  const ym = cur.y + "-" + pad(cur.m+1);
+  if (tab === "daily") return ym + "-" + pad(cur.d);
+  if (tab === "weekly") return ym + "-W" + (w || cur.w);
+  return ym;
+}
+function weekRange(w) {
+  const last = new Date(cur.y, cur.m+1, 0).getDate();
+  return w === 4 ? [22, last] : [(w-1)*7+1, w*7];
+}
+function setDate(dt) {
+  cur = { y:dt.getFullYear(), m:dt.getMonth(), d:dt.getDate(), w:wkOf(dt.getDate()) };
+}
+function shift(n) {
+  if (tab === "daily") setDate(new Date(cur.y, cur.m, cur.d + n));
+  else {
+    const dt = new Date(cur.y, cur.m + n, 1);
+    cur.y = dt.getFullYear(); cur.m = dt.getMonth();
+    cur.d = Math.min(cur.d, new Date(cur.y, cur.m+1, 0).getDate());
+    cur.w = wkOf(cur.d);
+  }
+  navChanged();
+}
+function goToday() { setDate(new Date()); navChanged(); }
+function navChanged() {
+  $("due").value = tab === "daily" ? iso(new Date(cur.y, cur.m, cur.d)) : "";
+  render();
+}
+
+async function api(method, url, body) {
+  const r = await fetch(url, {
+    method,
+    headers: { "Content-Type":"application/json", "x-pin": localStorage.getItem("pb-pin") || "" },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (r.status === 401) {
+    const pin = prompt("Enter the team PIN to edit:");
+    if (pin) { localStorage.setItem("pb-pin", pin); return api(method, url, body); }
+    throw new Error("PIN needed");
+  }
+  if (!r.ok) throw new Error("Request failed");
+  return r.status === 200 ? r.json().catch(() => null) : null;
+}
+async function act(fn) {
+  try { await fn(); await refresh(); }
+  catch (e) { $("msg").textContent = e.message === "PIN needed" ? "PIN needed to make changes." : "Something went wrong. Try again."; }
+}
+
+async function refresh() {
+  try {
+    const [t, p] = await Promise.all([api("GET", "/api/tasks"), api("GET", "/api/presets")]);
+    tasks = t; presets = p;
+    $("msg").textContent = "";
+    render();
+  } catch (e) {
+    $("msg").textContent = "Can't reach the server (it may be waking up, try again in a minute).";
+  }
+}
+
+function fmtDue(s) { const p = s.split("-").map(Number); return p[2] + " " + MONTHS[p[1]-1].slice(0,3); }
+
+function renderYear() {
+  const ys = tasks.map((x) => x.year).filter(Boolean);
+  const lo = Math.min(2025, ...ys, cur.y), hi = Math.max(now.getFullYear() + 1, ...ys, cur.y);
+  const sel = $("year");
+  if (sel.dataset.range !== lo + "-" + hi) {
+    sel.textContent = "";
+    for (let y = hi; y >= lo; y--) { const o = document.createElement("option"); o.value = y; o.textContent = y; sel.appendChild(o); }
+    sel.dataset.range = lo + "-" + hi;
+  }
+  sel.value = cur.y;
+}
+
+function fillList(id, values) {
+  const dl = $(id), sig = values.join("|");
+  if (dl.dataset.sig === sig) return;
+  dl.dataset.sig = sig; dl.textContent = "";
+  values.forEach((v) => { const o = document.createElement("option"); o.value = v; dl.appendChild(o); });
+}
+function renderLists() {
+  fillList("presetlist", presets.filter((p) => p.active).map((p) => p.name));
+  fillList("loclist", [...new Set(tasks.map((x) => (x.location || "").trim()).filter(Boolean))].sort());
+}
+
+function renderPresets() {
+  const box = $("plist");
+  const sig = JSON.stringify(presets);
+  if (box.dataset.sig === sig) return;
+  box.dataset.sig = sig;
+  box.textContent = "";
+  presets.forEach((p) => {
+    const row = document.createElement("div"); row.className = "prow" + (p.active ? "" : " off");
+    const s = document.createElement("span"); s.textContent = p.name;
+    const b = document.createElement("button"); b.textContent = p.active ? "Hide" : "Show";
+    b.onclick = () => act(() => api("PATCH", "/api/presets/" + p.id, { active: !p.active }));
+    row.append(s, b); box.appendChild(row);
+  });
+}
+
+function render() {
+  const today = iso(new Date());
+  renderYear(); renderLists();
+  if (!document.activeElement || document.activeElement.id !== "pname") renderPresets();
+
+  const live = tasks.filter((x) => !x.archived);
+  const open = live.filter((x) => x.status !== "done");
+  const stats = [
+    ["Overdue", open.filter((x) => x.due && x.due < today).length, "bad"],
+    ["Due today", open.filter((x) => x.due === today).length, "warn"],
+    ["Urgent", open.filter((x) => x.priority === "urgent").length, "bad"],
+    ["In progress", live.filter((x) => x.status === "doing").length, "info"],
+  ];
+  $("stats").textContent = "";
+  stats.forEach(([l, n, c]) => {
+    const t = document.createElement("div"); t.className = "tile " + (n ? c : "");
+    const b = document.createElement("b"); b.textContent = n;
+    const s = document.createElement("span"); s.textContent = l;
+    t.append(b, s); $("stats").appendChild(t);
+  });
+
+  $("tabs").textContent = "";
+  PERIODS.forEach(([key, label]) => {
+    const b = document.createElement("button"); b.textContent = label;
+    if (key === tab) b.className = "on";
+    b.onclick = () => { tab = key; navChanged(); };
+    $("tabs").appendChild(b);
+  });
+
+  const nav = $("nav"); nav.textContent = "";
+  const prev = document.createElement("button"); prev.textContent = "‹"; prev.onclick = () => shift(-1);
+  const next = document.createElement("button"); next.textContent = "›"; next.onclick = () => shift(1);
+  const lbl = document.createElement("div"); lbl.className = "lbl";
+  lbl.textContent = tab === "daily"
+    ? new Date(cur.y, cur.m, cur.d).toLocaleDateString("en-MY", { weekday:"short", day:"numeric", month:"short", year:"numeric" })
+    : MONTHS[cur.m] + " " + cur.y;
+  const td = document.createElement("button");
+  td.textContent = tab === "daily" ? "Today" : (tab === "weekly" ? "This week" : "This month");
+  td.onclick = goToday;
+  nav.append(prev, lbl, next, td);
+
+  const wk = $("weeks"); wk.textContent = ""; wk.hidden = tab !== "weekly";
+  if (tab === "weekly") {
+    for (let w = 1; w <= 4; w++) {
+      const r = weekRange(w);
+      const n = live.filter((x) => x.period === "weekly" && x.bucket === bucket(w) && x.status !== "done").length;
+      const b = document.createElement("button");
+      b.className = w === cur.w ? "on" : "";
+      b.textContent = "Week " + w;
+      const sm = document.createElement("small"); sm.textContent = r[0] + "–" + r[1] + (n ? " · " + n + " open" : "");
+      b.appendChild(sm);
+      b.onclick = () => { cur.w = w; render(); };
+      wk.appendChild(b);
+    }
+  }
+
+  const bk = bucket();
+  const mine = live.filter((x) => x.period === tab && x.bucket === bk);
+  const done = mine.filter((x) => x.status === "done").length;
+  $("ptxt").textContent = mine.length ? done + " of " + mine.length + " done" : "No tasks here yet. Add one below.";
+  $("pbar").style.width = mine.length ? (done / mine.length * 100) + "%" : "0";
+
+  const sortFn = (a, b) =>
+    (b.priority === "urgent") - (a.priority === "urgent") ||
+    (a.due || "9999").localeCompare(b.due || "9999") || a.created - b.created;
+
+  const list = $("list"); list.textContent = "";
+  ["todo","doing","done"].forEach((s) => {
+    const items = mine.filter((x) => x.status === s).sort(sortFn);
+    const sec = document.createElement("div"); sec.className = "sec " + s;
+    const h = document.createElement("h2"); h.textContent = LABEL[s] + " (" + items.length + ")";
+    sec.appendChild(h);
+    if (!items.length) { const e = document.createElement("div"); e.className = "empty"; e.textContent = "—"; sec.appendChild(e); }
+
+    items.forEach((x) => {
+      const row = document.createElement("div");
+      row.className = "item" + (x.priority === "urgent" ? " urgent" : "");
+
+      const tx = document.createElement("div"); tx.className = "tx";
+      const b = document.createElement("b"); b.textContent = x.title;
+      const meta = document.createElement("div"); meta.className = "meta";
+      const who = document.createElement("span"); who.textContent = x.owner || "Unassigned"; meta.appendChild(who);
+      if (x.location) { const lc = document.createElement("span"); lc.textContent = "Location: " + x.location; meta.appendChild(lc); }
+      if (x.due) {
+        const d = document.createElement("span");
+        if (x.status !== "done" && x.due < today) { d.className = "overdue"; d.textContent = "Overdue · " + fmtDue(x.due); }
+        else if (x.status !== "done" && x.due === today) { d.className = "duetoday"; d.textContent = "Due today"; }
+        else d.textContent = "Due " + fmtDue(x.due);
+        meta.appendChild(d);
+      }
+      tx.append(b, meta);
+      if (x.note) { const n = document.createElement("div"); n.className = "note"; n.textContent = x.note; tx.appendChild(n); }
+
+      const acts = document.createElement("div"); acts.className = "acts";
+      const st = document.createElement("button"); st.className = "st " + x.status; st.textContent = LABEL[x.status];
+      st.onclick = () => act(() => api("PATCH", "/api/tasks/" + x.id, { status: NEXT[x.status] }));
+
+      const pri = document.createElement("button");
+      pri.className = "pri " + x.priority; pri.textContent = x.priority === "urgent" ? "Urgent" : "Normal";
+      pri.onclick = () => act(() => api("PATCH", "/api/tasks/" + x.id, { priority: x.priority === "urgent" ? "normal" : "urgent" }));
+
+      const tools = document.createElement("div");
+      const ed = document.createElement("button"); ed.className = "mini"; ed.textContent = "Edit note";
+      ed.onclick = () => {
+        const v = prompt("Note for this task:", x.note || "");
+        if (v !== null) act(() => api("PATCH", "/api/tasks/" + x.id, { note: v }));
+      };
+      const ar = document.createElement("button"); ar.className = "mini"; ar.textContent = "Archive";
+      ar.onclick = () => act(() => api("PATCH", "/api/tasks/" + x.id, { archived: true }));
+      tools.append(ed, ar);
+      acts.append(st, pri, tools);
+
+      row.append(tx, acts); sec.appendChild(row);
+    });
+    list.appendChild(sec);
+  });
+  $("clr").hidden = !done;
+}
+
+$("year").onchange = () => {
+  cur.y = Number($("year").value);
+  cur.d = Math.min(cur.d, new Date(cur.y, cur.m+1, 0).getDate());
+  navChanged();
+};
+$("addbtn").onclick = async () => {
+  const title = $("title").value.trim();
+  const owner = $("who").value.trim();
+  const location = $("loc").value.trim();
+  if (!title) { $("err").textContent = "Type the task first."; return; }
+  $("err").textContent = "";
+  localStorage.setItem("pb-name", owner);
+  try {
+    await api("POST", "/api/tasks", {
+      title, owner, location, period: tab, bucket: bucket(),
+      due: $("due").value, priority: $("prio").value, note: $("note").value.trim(),
+    });
+    $("title").value = ""; $("loc").value = ""; $("note").value = ""; $("prio").value = "normal";
+    await refresh();
+  } catch (e) { $("err").textContent = e.message === "PIN needed" ? "PIN needed to add tasks." : "Could not save. Try again."; }
+};
+$("title").addEventListener("keydown", (e) => { if (e.key === "Enter") $("addbtn").click(); });
+
+$("padd").onclick = () => {
+  const name = $("pname").value.trim();
+  if (!name) return;
+  act(async () => { await api("POST", "/api/presets", { name }); $("pname").value = ""; });
+};
+
+$("clr").onclick = () => {
+  const bk = bucket();
+  act(async () => {
+    for (const x of tasks.filter((t) => !t.archived && t.period === tab && t.bucket === bk && t.status === "done"))
+      await api("PATCH", "/api/tasks/" + x.id, { archived: true });
+  });
+};
+
+navChanged();
+refresh();
+setInterval(refresh, 5000);
+</script>
+</body>
+</html>

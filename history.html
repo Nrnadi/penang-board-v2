@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>History · Penang Site Board</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --bg:#f3f4f1; --card:#fff; --ink:#1f2328; --mute:#6b7280; --line:#e3e5e0;
+    --acc:#0f766e; --todo:#b45309; --doing:#1d4ed8; --done:#15803d; --bad:#dc2626;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#14171a; --card:#1e2327; --ink:#eceff1; --mute:#9aa3ad; --line:#2e353b;
+            --acc:#2dd4bf; --todo:#fbbf24; --doing:#60a5fa; --done:#4ade80; --bad:#f87171; color-scheme: dark; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink);
+         font:15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  .wrap { max-width:760px; margin:0 auto; padding:0 16px; }
+  .hero { background:linear-gradient(135deg,#4c1d95,#5b21b6); color:#fff; padding:18px 0 20px; margin-bottom:14px; }
+  .hero .wrap { display:flex; align-items:center; gap:12px; }
+  .hero .ttl { flex:1; }
+  .hero h1 { font-size:22px; margin:0; }
+  .hero .sub { opacity:.85; font-size:13px; margin-top:2px; }
+  .hero a { color:#fff; border:1px solid rgba(255,255,255,.6); border-radius:10px; padding:8px 14px;
+            text-decoration:none; font-weight:600; font-size:14px; }
+
+  .filters { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px;
+             display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px; }
+  .filters label { font-size:11px; color:var(--mute); display:block; margin-bottom:2px; }
+  .filters select, .filters input { width:100%; padding:10px; border:1px solid var(--line); border-radius:10px;
+            background:var(--bg); color:var(--ink); font:inherit; min-width:0; }
+  .filters .full { grid-column:1/3; }
+
+  .bar { display:flex; align-items:center; gap:8px; margin-bottom:10px; }
+  .bar #count { flex:1; font-weight:700; }
+  .bar button { border:1px solid var(--line); background:var(--card); color:var(--ink); border-radius:10px;
+                padding:8px 12px; font:inherit; font-size:13px; font-weight:600; cursor:pointer; }
+
+  .item { background:var(--card); border:1px solid var(--line); border-left:4px solid var(--line);
+    border-radius:12px; padding:10px; margin-bottom:6px; display:flex; gap:10px; align-items:flex-start; }
+  .item.archived { border-left-color:var(--mute); }
+  .item.done { border-left-color:var(--done); }
+  .item .tx { flex:1; min-width:0; overflow-wrap:anywhere; }
+  .meta { color:var(--mute); font-size:12px; margin-top:2px; display:flex; flex-wrap:wrap; gap:2px 10px; }
+  .note { font-size:13px; color:var(--mute); margin-top:4px; font-style:italic; }
+  .tag { display:inline-block; font-size:11px; font-weight:700; border-radius:99px; padding:1px 8px; margin-left:6px; color:#fff; vertical-align:middle; }
+  .tag.done { background:var(--done); } .tag.archived { background:var(--mute); } .tag.urgent { background:var(--bad); }
+  .acts { display:flex; flex-direction:column; gap:4px; align-items:flex-end; }
+  .acts button { border:1px solid var(--line); background:var(--bg); color:var(--ink); border-radius:8px;
+                 padding:5px 10px; font:inherit; font-size:12px; cursor:pointer; }
+  .acts button.del { color:var(--bad); }
+  .empty { color:var(--mute); padding:20px 4px; text-align:center; }
+  .msg { color:var(--mute); font-size:12px; margin:8px 0 30px; }
+</style>
+</head>
+<body>
+<div class="hero"><div class="wrap">
+  <div class="ttl"><h1>History</h1><div class="sub">Finished and archived tasks, all years</div></div>
+  <a href="/">← Board</a>
+</div></div>
+
+<div class="wrap">
+  <div class="filters">
+    <div><label>Year</label><select id="fy"></select></div>
+    <div><label>Type</label>
+      <select id="ft"><option value="">All</option><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select></div>
+    <div><label>Status</label>
+      <select id="fs"><option value="">Done and archived</option><option value="done">Done only</option><option value="archived">Archived only</option></select></div>
+    <div><label>Person</label><select id="fp"></select></div>
+    <div><label>Location</label><select id="fl"></select></div>
+    <div class="full"><label>Search</label><input id="fq" placeholder="Search task, location or note…"></div>
+  </div>
+
+  <div class="bar"><div id="count">Loading…</div><button id="csv">Export CSV</button></div>
+  <div id="list"></div>
+  <div class="msg" id="msg"></div>
+</div>
+
+<script>
+const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+const LABEL = { todo:"To do", doing:"Doing", done:"Done" };
+const $ = (id) => document.getElementById(id);
+let tasks = [], shown = [];
+
+async function api(method, url, body) {
+  const r = await fetch(url, {
+    method,
+    headers: { "Content-Type":"application/json", "x-pin": localStorage.getItem("pb-pin") || "" },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (r.status === 401) {
+    const pin = prompt("Enter the team PIN:");
+    if (pin) { localStorage.setItem("pb-pin", pin); return api(method, url, body); }
+    throw new Error("PIN needed");
+  }
+  if (!r.ok) throw new Error("Request failed");
+  return r.status === 200 ? r.json().catch(() => null) : null;
+}
+
+function bucketLabel(x) {
+  const p = x.bucket.split("-");
+  const mon = MONTHS[Number(p[1]) - 1] + " " + p[0];
+  if (x.period === "daily") return Number(p[2]) + " " + mon;
+  if (x.period === "weekly") return "Week " + p[2].slice(1) + ", " + mon;
+  return mon;
+}
+const fmtTime = (ms) => new Date(ms).toLocaleDateString("en-MY", { day:"numeric", month:"short", year:"numeric" });
+
+function fillSelect(sel, first, values) {
+  const keep = sel.value;
+  const sig = values.join("|");
+  if (sel.dataset.sig === sig) return;
+  sel.dataset.sig = sig;
+  sel.textContent = "";
+  const a = document.createElement("option"); a.value = ""; a.textContent = first; sel.appendChild(a);
+  values.forEach((v) => { const o = document.createElement("option"); o.value = v; o.textContent = v; sel.appendChild(o); });
+  if (values.map(String).includes(keep)) sel.value = keep;
+}
+
+function filtered() {
+  const y = $("fy").value, t = $("ft").value, s = $("fs").value, p = $("fp").value, l = $("fl").value, q = $("fq").value.trim().toLowerCase();
+  return tasks
+    .filter((x) => x.archived || x.status === "done")
+    .filter((x) => !y || String(x.year) === y)
+    .filter((x) => !t || x.period === t)
+    .filter((x) => s === "" || (s === "done" ? x.status === "done" : x.archived))
+    .filter((x) => !p || (x.owner || "Unassigned") === p)
+    .filter((x) => !l || (x.location || "") === l)
+    .filter((x) => !q || (x.title + " " + (x.location || "") + " " + (x.note || "")).toLowerCase().includes(q))
+    .sort((a, b) => Math.max(b.done_at || 0, b.created) - Math.max(a.done_at || 0, a.created));
+}
+
+function render() {
+  const years = [...new Set(tasks.map((x) => x.year).filter(Boolean))].sort((a, b) => b - a);
+  fillSelect($("fy"), "All years", years);
+  const people = [...new Set(tasks.map((x) => x.owner || "Unassigned"))].sort();
+  fillSelect($("fp"), "Everyone", people);
+  const locs = [...new Set(tasks.map((x) => (x.location || "").trim()).filter(Boolean))].sort();
+  fillSelect($("fl"), "All locations", locs);
+
+  shown = filtered();
+  $("count").textContent = shown.length + (shown.length === 1 ? " task found" : " tasks found");
+
+  const list = $("list"); list.textContent = "";
+  if (!shown.length) { const e = document.createElement("div"); e.className = "empty"; e.textContent = "No tasks match these filters."; list.appendChild(e); return; }
+
+  shown.forEach((x) => {
+    const row = document.createElement("div");
+    row.className = "item " + (x.archived ? "archived" : "done");
+
+    const tx = document.createElement("div"); tx.className = "tx";
+    const b = document.createElement("b"); b.textContent = x.title; tx.appendChild(b);
+    if (x.status === "done") { const t = document.createElement("span"); t.className = "tag done"; t.textContent = "Done"; tx.appendChild(t); }
+    if (x.archived) { const t = document.createElement("span"); t.className = "tag archived"; t.textContent = "Archived"; tx.appendChild(t); }
+    if (x.priority === "urgent") { const t = document.createElement("span"); t.className = "tag urgent"; t.textContent = "Urgent"; tx.appendChild(t); }
+
+    const meta = document.createElement("div"); meta.className = "meta";
+    [ x.period.charAt(0).toUpperCase() + x.period.slice(1) + " · " + bucketLabel(x),
+      x.owner || "Unassigned",
+      x.location ? "Location: " + x.location : "",
+      x.due ? "Due " + x.due : "",
+      x.done_at ? "Finished " + fmtTime(x.done_at) : (x.status !== "done" ? "Status: " + LABEL[x.status] : "")
+    ].filter(Boolean).forEach((s) => { const sp = document.createElement("span"); sp.textContent = s; meta.appendChild(sp); });
+    tx.appendChild(meta);
+    if (x.note) { const n = document.createElement("div"); n.className = "note"; n.textContent = x.note; tx.appendChild(n); }
+
+    const acts = document.createElement("div"); acts.className = "acts";
+    if (x.archived) {
+      const r = document.createElement("button"); r.textContent = "Restore";
+      r.onclick = () => run(() => api("PATCH", "/api/tasks/" + x.id, { archived: false }));
+      acts.appendChild(r);
+    }
+    const d = document.createElement("button"); d.className = "del"; d.textContent = "Delete forever";
+    d.onclick = () => {
+      if (confirm("Delete \"" + x.title + "\" forever? This cannot be undone."))
+        run(() => api("DELETE", "/api/tasks/" + x.id));
+    };
+    acts.appendChild(d);
+
+    row.append(tx, acts); list.appendChild(row);
+  });
+}
+
+async function run(fn) {
+  try { await fn(); await load(); }
+  catch (e) { $("msg").textContent = e.message === "PIN needed" ? "PIN needed to make changes." : "Something went wrong. Try again."; }
+}
+
+async function load() {
+  try { tasks = await api("GET", "/api/tasks"); $("msg").textContent = ""; render(); }
+  catch (e) { $("msg").textContent = "Can't reach the server (it may be waking up, try again in a minute)."; }
+}
+
+function csvCell(v) {
+  const s = String(v === null || v === undefined ? "" : v);
+  return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+$("csv").onclick = () => {
+  const head = ["Title","Type","Period","Owner","Location","Priority","Status","Archived","Due","Finished","Note"];
+  const rows = shown.map((x) => [x.title, x.period, bucketLabel(x), x.owner || "", x.location || "", x.priority, LABEL[x.status],
+    x.archived ? "yes" : "no", x.due || "", x.done_at ? fmtTime(x.done_at) : "", x.note || ""]);
+  const text = "\ufeff" + [head].concat(rows).map((r) => r.map(csvCell).join(",")).join("\r\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type:"text/csv;charset=utf-8" }));
+  a.download = "penang-board-history.csv";
+  document.body.appendChild(a); a.click(); a.remove();
+};
+
+["fy","ft","fs","fp","fl"].forEach((id) => $(id).onchange = render);
+$("fq").oninput = render;
+
+load();
+setInterval(load, 10000);
+</script>
+</body>
+</html>
